@@ -1,0 +1,35 @@
+name: crud_app
+description: A beginner-friendly Flutter CRUD app with SQLite and authentication.
+
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # SQLite database package for Flutter
+  sqflite: ^2.3.0
+
+  # Helps find the correct folder to save the database file on the device
+  path_provider: ^2.1.2
+
+  # Dart utility for joining folder paths (like path.join)
+  path: ^1.9.0
+
+  # Used to remember if the user is logged in (saves a small value locally)
+  shared_preferences: ^2.2.2
+
+  cupertino_icons: ^1.0.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
