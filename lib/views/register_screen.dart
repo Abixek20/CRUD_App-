@@ -19,18 +19,16 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  // One controller per input field
   final TextEditingController _firstNameController = TextEditingController();
   final TextEditingController _lastNameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController = TextEditingController();
 
-  // For showing/hiding password text
+
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
-  // Stores validation error messages for each field
   String? _firstNameError;
   String? _lastNameError;
   String? _emailError;
