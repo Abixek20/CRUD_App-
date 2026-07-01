@@ -1,18 +1,21 @@
-# CRUD App (Flutter + SQLite)
+# CRUD App (Flutter + SQLite + Firebase)
 
-A simple, beginner-friendly Flutter application demonstrating authentication and per-user CRUD operations using two separate SQLite databases.
+A beginner-friendly Flutter application with SQLite authentication, per-user CRUD operations, and Google Sign-In via Firebase.
 
 ---
 
 ## Features
 
-- **Splash Screen** — Displays "Welcome" with a rotating dots animation for 3 seconds, then routes to Login (first time) or Home (if already logged in).
-- **Login** — Email + password fields, login button enabled only when both fields are filled.
-- **Register** — First name, last name, email, password, confirm password, with full field validation (required fields, valid email format, password length, password match).
-- **Home Screen** — Welcome message with the logged-in user's name, logout button, and a button that opens a CRUD operations popup.
-- **CRUD Operations** — Create, Read, Update, Delete records in a table with 4 columns: `first_name`, `last_name` (optional), `contact_no` (numbers only), `city`.
-- **Persistent Session** — Once logged in, the app skips straight to the Home Screen on next launch, until the user logs out.
-- **Per-User Database** — Each user gets their own separate CRUD database file, so data never mixes between accounts and is never lost.
+- **Splash Screen** — "Welcome" text with bouncing dots animation for 3 seconds, then routes to Login or Home based on session state.
+- **Login** — Email + password fields with a disabled login button until both fields are filled. Includes Google Sign-In option.
+- **Register** — First name, last name, email, password, confirm password with full validation (required fields, email format, password length, password match).
+- **Home Screen** — Welcome card with user's full name, live list of all records below, floating + button to add new records, logout button in AppBar.
+- **Record List** — Each record shows its ID and full name. Tap any row to open an edit/delete dialog.
+- **Record Detail Dialog** — Pre-filled editable form with Save, Delete, Cancel, and Display as JSON buttons.
+- **Display as JSON** — Shows the selected record's data as formatted, selectable JSON in an overlay dialog.
+- **Google Sign-In** — Firebase-backed Google authentication. First-time Google users are automatically registered in the local database.
+- **Persistent Session** — App remembers the logged-in user across restarts until logout is pressed.
+- **Per-User Database** — Each user gets their own separate SQLite database file. Data is never lost and never mixes between accounts.
 
 ---
 
@@ -21,10 +24,13 @@ A simple, beginner-friendly Flutter application demonstrating authentication and
 | Tool | Purpose |
 |---|---|
 | Flutter | UI framework |
-| sqflite | SQLite database access |
-| path_provider | Locates device storage path for database files |
+| sqflite | SQLite database (Android/iOS native) |
+| path_provider | Locates device storage for database files |
 | path | Builds file paths safely |
-| shared_preferences | Remembers the logged-in user's session |
+| shared_preferences | Saves login session across app restarts |
+| firebase_core | Firebase initialization |
+| firebase_auth | Firebase Authentication for Google Sign-In |
+| google_sign_in | Native Google account picker |
 
 ---
 
@@ -32,23 +38,23 @@ A simple, beginner-friendly Flutter application demonstrating authentication and
 
 ```
 lib/
-├── main.dart                      # App entry point
+├── main.dart                      # App entry point, Firebase init
 ├── models/
 │   ├── user_model.dart            # User data structure
-│   └── record_model.dart          # CRUD record data structure
+│   └── record_model.dart          # CRUD record structure
 ├── databases/
-│   ├── auth_database.dart         # auth.db — handles register/login
-│   └── crud_database.dart         # crud_<email>.db — handles CRUD per user
+│   ├── auth_database.dart         # auth.db — register/login
+│   └── crud_database.dart         # crud_<email>.db — per-user CRUD
 ├── viewmodels/
-│   ├── auth_viewmodel.dart        # Login/register/logout/session logic
+│   ├── auth_viewmodel.dart        # Login/register/logout/Google Sign-In logic
 │   └── crud_viewmodel.dart        # Create/Read/Update/Delete logic
 ├── views/
-│   ├── splash_screen.dart         # Splash screen with animation
-│   ├── login_screen.dart          # Login page
-│   ├── register_screen.dart       # Register page
-│   └── home_screen.dart           # Home page after login
+│   ├── splash_screen.dart         # Splash with bouncing dots animation
+│   ├── login_screen.dart          # Login + Google Sign-In
+│   ├── register_screen.dart       # Registration with validation
+│   └── home_screen.dart           # Home with live record list + FAB
 └── widgets/
-    └── crud_dialog.dart           # CRUD popup dialogs (Create/Read/Update/Delete)
+    └── crud_dialog.dart           # CreateRecordDialog + RecordDetailDialog
 ```
 
 ---
@@ -56,7 +62,6 @@ lib/
 ## Database Design
 
 ### 1. Authentication Database (`auth.db`)
-Stores all registered user accounts.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -64,70 +69,111 @@ Stores all registered user accounts.
 | first_name | TEXT | Required |
 | last_name | TEXT | Required |
 | email | TEXT | Required, unique |
-| password | TEXT | Stored as plain text |
+| password | TEXT | Plain text (blank for Google accounts) |
 
 ### 2. CRUD Database (`crud_<sanitized_email>.db`)
-A **separate database file is created per user**, named using their sanitized email (e.g., `crud_john_example_com.db`). This means:
-- Each user's records are completely isolated from other users.
-- Data is never deleted when a user logs out — it persists on the device permanently.
+
+A separate database file per user, named using their sanitized email (e.g. `crud_john_example_com.db`).
 
 | Column | Type | Notes |
 |---|---|---|
 | id | INTEGER (PK) | Auto-increment |
 | first_name | TEXT | Required |
 | last_name | TEXT | Optional (nullable) |
-| contact_no | INTEGER | Required, numbers only |
+| contact_no | INTEGER | Required, digits only |
 | city | TEXT | Required |
 
 ---
 
-## How It Works
+## App Flow
 
-### App Launch Flow
 ```
 App Start
-   ↓
-Splash Screen (3 seconds, rotating dots animation)
-   ↓
+    ↓
+Splash Screen (3 seconds, bouncing dots)
+    ↓
 Check SharedPreferences for saved session
-   ↓
- ┌─────────────┴─────────────┐
- │                           │
-Logged in?                Not logged in?
- │                           │
+    ↓
+ ┌──────────────┴──────────────┐
+ │                             │
+Logged in?               Not logged in?
+ │                             │
 Home Screen              Login Screen
-(shows saved user)
 ```
 
 ### Authentication Flow
-1. **Register** → validates all fields → saves to `auth.db` → redirects to Login.
-2. **Login** → checks email/password against `auth.db` → on success, saves session in `SharedPreferences` and navigates to Home.
-3. **Logout** → clears the saved session → returns to Login Screen.
+- **Email/Password Register** → validates → saves to `auth.db` → redirects to Login
+- **Email/Password Login** → checks `auth.db` → saves session → navigates to Home
+- **Google Sign-In** → Firebase picker → creates/finds local `auth.db` record → saves session → navigates to Home
+- **Logout** → clears SharedPreferences + Firebase/Google session → returns to Login
 
-### CRUD Flow
-1. From Home Screen, tap **CRUD Operations** → popup with 4 buttons appears.
-2. **Create** → opens a form (first name, last name, contact, city) → validates → inserts into the current user's CRUD database.
-3. **Read** → loads and displays all records belonging to the current user.
-4. **Update** → select an existing record from a dropdown → edit fields → save changes.
-5. **Delete** → select a record from a dropdown → confirms before deleting.
-
-All database operations are wrapped in `try/catch` blocks to handle errors gracefully without crashing the app.
+### Home Screen Flow
+- Records load automatically on screen open
+- Tap **+** (FAB) → Create Record dialog appears
+- Fill form → tap Create → record appears in list instantly
+- Tap any row → Record Detail dialog with pre-filled fields
+- **Save** → updates record in DB → list refreshes
+- **Delete** → confirmation → removes record → list refreshes
+- **Display as JSON** → shows record as formatted JSON in overlay
+- **Cancel** → closes dialog
 
 ---
 
 ## Setup Instructions
 
-### 1. Install dependencies
+### Prerequisites
+- Flutter SDK (stable channel)
+- Android Studio (for Android SDK)
+- JDK 17 (configured via `flutter config --jdk-dir`)
+- Firebase project with Google Sign-In enabled
+
+### 1. Clone the repo
+```bash
+git clone https://github.com/your-username/crud_app.git
+cd crud_app
+```
+
+### 2. Add Firebase config
+Place your `google-services.json` inside:
+```
+android/app/google-services.json
+```
+
+### 3. Install dependencies
 ```bash
 flutter pub get
 ```
 
-### 2. Run the app
+### 4. Build APK
 ```bash
-flutter run
+flutter build apk --debug
 ```
 
-> **Important:** This app uses `sqflite`, which requires native SQLite support. It will **not run on Flutter Web** (browser). Run it on an Android emulator, iOS simulator, or a physical device.
+APK output: `build/app/outputs/flutter-apk/app-debug.apk`
+
+> **Note:** This app uses `sqflite` which requires native SQLite support. It only runs on Android, iOS, or desktop — not Flutter Web.
+
+---
+
+## Android Configuration
+
+`android/app/build.gradle.kts` requires:
+```kotlin
+android {
+    ndkVersion = "27.0.12077973"
+    defaultConfig {
+        minSdk = 23
+    }
+}
+```
+
+`android/gradle.properties` requires:
+```properties
+kotlin.incremental=false
+org.gradle.daemon=false
+org.gradle.parallel=true
+org.gradle.caching=true
+```
 
 ---
 
@@ -138,7 +184,7 @@ flutter run
 |---|---|
 | First Name | Required |
 | Last Name | Required |
-| Email | Required, must match valid email format |
+| Email | Required, valid email format |
 | Password | Required, minimum 6 characters |
 | Confirm Password | Must match Password |
 
@@ -147,24 +193,23 @@ flutter run
 |---|---|
 | First Name | Required |
 | Last Name | Optional |
-| Contact No | Required, digits only |
+| Contact No | Required, digits only, minimum 7 digits |
 | City | Required |
 
 ---
 
-## Notes for Developers
+## Known Limitations
 
-- The app uses a lightweight **MVVM-style** architecture: `models` define data shapes, `databases` handle SQLite queries, `viewmodels` contain business logic, and `views`/`widgets` handle UI only.
-- State management uses Flutter's built-in `ChangeNotifier` + `ListenableBuilder` — no external state management packages, to keep things beginner-friendly.
-- All code is heavily commented to explain *why*, not just *what*, for learning purposes.
-- Passwords are stored in plain text as per project requirements. **This is not secure for production apps** — in a real-world app, passwords should be hashed (e.g., using `bcrypt` or `crypto`) before storage.
+- Passwords are stored as plain text. For production, use a hashing library.
+- Google Sign-In requires a valid `google-services.json` and SHA-1 fingerprint registered in Firebase Console.
+- App does not support Flutter Web due to `sqflite` dependency.
 
 ---
 
-## Possible Future Improvements
+## Files Never Committed to Git
 
-- Hash passwords before storing them.
-- Add "Forgot Password" functionality.
-- Add search/filter on the Read records screen.
-- Add pagination for large record sets.
-- Add unit tests for the ViewModels and Database classes.
+The following are in `.gitignore` and should never be pushed:
+- `build/` — auto-generated on every build
+- `android/app/google-services.json` — contains private Firebase credentials
+- `.dart_tool/`
+- `.flutter-plugins`
