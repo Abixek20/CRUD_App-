@@ -7,11 +7,16 @@ import '../models/user_model.dart';
 
 class AuthViewModel extends ChangeNotifier {
   final AuthDatabase _authDb = AuthDatabase();
-  final GoogleSignIn _googleSignIn = GoogleSignIn(scopes: [
-    'email',
-    'https://www.googleapis.com/auth/spreadsheets', 
-    'https://www.googleapis.com/auth/drive.file',   
-  ],);
+
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    scopes: [
+      'email',
+      'profile',
+      'https://www.googleapis.com/auth/spreadsheets',
+      'https://www.googleapis.com/auth/drive.file',
+    ],
+  );
+
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
 
   UserModel? _currentUser;
@@ -22,6 +27,8 @@ class AuthViewModel extends ChangeNotifier {
 
   String _errorMessage = '';
   String get errorMessage => _errorMessage;
+
+  GoogleSignIn get googleSignIn => _googleSignIn;
 
   Future<UserModel?> checkLoggedInUser() async {
     try {
@@ -173,6 +180,10 @@ class AuthViewModel extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  bool get isGoogleUser =>
+      _googleSignIn.currentUser != null &&
+      (_currentUser?.password == '' || _currentUser?.password == null);
 
   Future<void> logout() async {
     try {

@@ -3,6 +3,7 @@ import '../viewmodels/auth_viewmodel.dart';
 import '../viewmodels/crud_viewmodel.dart';
 import '../models/record_model.dart';
 import '../widgets/crud_dialog.dart';
+import '../services/sync_service.dart';
 import 'login_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -16,6 +17,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final CrudViewModel _crudViewModel = CrudViewModel();
+  bool _isSyncing = false;
 
   String get _userEmail => widget.authViewModel.currentUser!.email;
   String get _firstName => widget.authViewModel.currentUser!.firstName;
@@ -25,6 +27,51 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _crudViewModel.loadRecords(_userEmail);
+  }
+
+  Future<void> _handleSync() async {
+    if (_isSyncing) return;
+
+    if (!widget.authViewModel.isGoogleUser) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please sign in with Google to sync'),
+          backgroundColor: Colors.orange,
+          duration: Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSyncing = true);
+
+    final result = await SyncService.syncToGoogleSheets(
+      googleSignIn: widget.authViewModel.googleSignIn,
+      records: _crudViewModel.records,
+      userEmail: _userEmail,
+    );
+
+    if (!mounted) return;
+
+    setState(() => _isSyncing = false);
+
+    if (result == 'success') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Data synced to Google Sheets successfully!'),
+          backgroundColor: Colors.green,
+          duration: Duration(seconds: 3),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sync failed. Please try again.'),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 3),
+        ),
+      );
+    }
   }
 
   Future<void> _handleLogout() async {
@@ -97,6 +144,38 @@ class _HomeScreenState extends State<HomeScreen> {
         centerTitle: true,
         automaticallyImplyLeading: false,
         actions: [
+          _isSyncing
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  ),
+                )
+              : TextButton(
+                  onPressed: _handleSync,
+                  style: TextButton.styleFrom(
+                    backgroundColor: Colors.green,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 6),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: const Text(
+                    'Sync',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+          const SizedBox(width: 4),
           IconButton(
             icon: const Icon(Icons.logout, color: Colors.white),
             tooltip: 'Logout',
@@ -177,8 +256,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             decoration: BoxDecoration(
                               color: const Color(0xFFF5F7FA),
                               borderRadius: BorderRadius.circular(10),
-                              border:
-                                  Border.all(color: const Color(0xFFE0E0E0)),
+                              border: Border.all(
+                                  color: const Color(0xFFE0E0E0)),
                             ),
                             child: Row(
                               children: [
